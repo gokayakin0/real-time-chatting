@@ -1,0 +1,1022 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Real-Time Chat</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background-color: white;
+      color: black;
+      transition: background-color 0.3s, color 0.3s;
+    }
+    .dark-mode {
+      background-color: #181818;
+      color: #ffffff;
+    }
+    #chat-container {
+      max-width: 1000px;
+      margin: 20px auto;
+      padding: 20px;
+      display: flex;
+      box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+      border-radius: 10px;
+      background-color: #fff;
+      transition: background-color 0.3s;
+    }
+    .dark-mode #chat-container {
+      background-color: #242424;
+    }
+    #conversations {
+      width: 25%;
+      padding-right: 20px;
+      border-right: 1px solid #ccc;
+      box-sizing: border-box;
+    }
+    #conversations h3 {
+      margin-bottom: 10px;
+    }
+    #conversations input {
+      width: calc(100% - 10px);
+      padding: 8px;
+      margin-bottom: 10px;
+      border-radius: 5px;
+      border: 1px solid #ccc;
+    }
+    #conversations-list {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+      overflow-y: auto;
+      max-height: 400px;
+    }
+    #conversations-list li {
+      cursor: pointer;
+      padding: 8px;
+      border-radius: 5px;
+      transition: background-color 0.3s;
+    }
+    #conversations-list li:hover {
+      background-color: #e0e0e0;
+    }
+    .dark-mode #conversations-list li:hover {
+      background-color: #3a3a3a;
+    }
+    #chat {
+      width: 75%;
+      padding-left: 20px;
+      box-sizing: border-box;
+    }
+    #messages {
+  border: 1px solid #ddd;
+  height: 300px;
+  overflow-y: scroll;
+  padding: 10px;
+  margin-bottom: 10px;
+  background-color: #fafafa;
+  border-radius: 5px;
+}
+
+.sent {
+  background-color: #daf8e3;
+  text-align: right;
+  float: right;
+  clear: both;
+  margin: 10px;
+  padding: 10px;
+  border-radius: 10px;
+  max-width: 70%;
+}
+
+.received {
+  background-color: #f1f0f0;
+  text-align: left;
+  float: left;
+  clear: both;
+  margin: 10px;
+  padding: 10px;
+  border-radius: 10px;
+  max-width: 70%;
+}
+
+.message .username {
+  font-size: 0.75em;
+  font-weight: bold;
+  color: #555;
+  display: block;
+  margin-bottom: 5px;
+}
+
+    .dark-mode .sent {
+      background-color: #4e9f79;
+    }
+    .dark-mode .received {
+      background-color: #2d2d2d;
+    }
+    .dark-mode #messages {
+      background-color: #333333;
+    }
+    #input-container {
+      display: flex;
+    }
+    #messageInput {
+      width: 100%;
+      padding: 10px;
+      border-radius: 5px;
+      border: 1px solid #ccc;
+    }
+    #sendButton {
+      padding: 10px 20px;
+      margin-left: 10px;
+      background-color: #007bff;
+      color: white;
+      border: none;
+      border-radius: 5px;
+      cursor: pointer;
+      transition: background-color 0.3s;
+    }
+    #sendButton:hover {
+      background-color: #0056b3;
+    }
+    #toggleButton {
+      margin-top: 20px;
+      padding: 10px 15px;
+      background-color: #007bff;
+      color: white;
+      border: none;
+      border-radius: 5px;
+      cursor: pointer;
+      transition: background-color 0.3s;
+    }
+    #toggleButton:hover {
+      background-color: #0056b3;
+    }
+    #newChatModal {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  padding: 20px;
+  background-color: white;
+  border: 1px solid #ccc;
+  box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+  z-index: 1000;
+  display: none; /* Başlangıçta gizlenmiş */
+  max-height: 80%; /* Modal yüksekliğini sınırlayarak içeriğin sığmasını sağlar */
+  overflow-y: auto; /* Kaydırmayı etkinleştirir */
+}
+
+#newChatModal ul {
+  list-style: none;
+  padding: 0;
+  margin: 10px 0;
+  max-height: 200px; /* Kullanıcı listesi yüksekliğini sınırlar */
+  overflow-y: auto; /* Kullanıcı listesini kaydırılabilir hale getirir */
+}
+
+#newChatModal li {
+  margin-bottom: 5px;
+}
+
+#newChatModal input[type="text"] {
+  width: 100%;
+  padding: 8px;
+  margin-bottom: 10px;
+  border-radius: 5px;
+  border: 1px solid #ccc;
+}
+
+#newChatModal button {
+  padding: 10px 20px;
+  margin-right: 10px;
+}
+   
+  </style>
+</head>
+<body>
+  <h3>Welcome, <span id="username-display"></span>!</h3>
+  <button id="logoutButton" onclick="logout()">Logout</button>
+
+  <div id="chat-container">
+    <div id="conversations">
+      <h3>Conversations</h3>
+      <input id="searchInput" type="text" placeholder="Search users...">
+      <ul id="conversations-list">
+        <li id="noUsersFound" style="display:none;">No users found</li>
+      </ul>
+    </div>
+    <div id="chat">
+      <h2>Chatting with: <span id="chatWith">No one</span></h2>
+      <div id="messages"></div>
+      <div id="input-container">
+        <input id="messageInput" type="text" placeholder="Type your message here...">
+        <button id="sendButton">Send</button>
+      </div>
+    </div>
+  </div>
+  <button id="newChatButton" onclick="openNewChatModal()">New Group</button>
+<div id="newChatModal">
+  <h3>Create a New Group</h3>
+  <input type="text" id="groupName" placeholder="Enter group name" />
+  <input type="text" id="searchUserInput" placeholder="Search users..." oninput="searchUsers()" />
+  <ul id="userList"></ul>
+  <button id="createGroupButton" onclick="createGroup()">Create Group</button>
+  <button onclick="closeNewChatModal()">Close</button>
+</div>
+
+  <button id="toggleButton" onclick="toggleDarkMode()">Dark Mode</button>
+  <script src="https://cdn.socket.io/4.6.1/socket.io.min.js"></script>
+  <script>
+    let selectedConversationId = null;
+    const socket = io('https://localhost:8443', { secure: true });
+    const token = localStorage.getItem('authToken');
+    const username = localStorage.getItem('username');
+
+    if (!token) {
+      alert('You need to login first.');
+      window.location.href = 'login.html';
+    }
+
+    socket.on('connect', () => {
+      console.log('WebSocket connected successfully.');
+      socket.emit('setUsername', username);
+    });
+
+    socket.on('connect_error', (error) => {
+      console.error('WebSocket connection error:', error);
+    });
+
+    document.addEventListener("DOMContentLoaded", function () {
+      if (username) {
+        document.getElementById('username-display').textContent = username;
+      }
+      loadConversations();
+    });
+
+    function login(username, token) {
+      localStorage.setItem('authToken', token);
+      localStorage.setItem('username', username);
+    }
+    
+  function startConversation(selectedUser) {
+  const token = localStorage.getItem('authToken');
+  const from = localStorage.getItem('username');
+
+  if (!from || !selectedUser) {
+    alert("Something went wrong. Please refresh the page and select a conversation.");
+    return;
+  }
+
+  fetch('https://localhost:8443/api/auth/users/conversation', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${token}`
+    },
+    body: JSON.stringify({ username: selectedUser })
+  })
+  .then(response => response.json())
+  .then(data => {
+    if (data.conversationId) {
+      selectedConversationId = data.conversationId;
+      document.getElementById('chatWith').textContent = selectedUser;
+
+      socket.emit('joinConversation', selectedConversationId);
+      loadMessages(selectedConversationId);
+    } else {
+      console.error('Conversation creation failed:', data);
+    }
+  })
+  .catch(error => {
+    console.error('Error creating or finding conversation:', error);
+    alert('Something went wrong while starting the conversation. Please try again.');
+  });
+}
+
+function getPreviousConversations() {
+  const token = localStorage.getItem('authToken');
+
+  fetch('https://localhost:8443/api/auth/users/conversations', {
+    headers: {
+      'Authorization': `Bearer ${token}`,
+    }
+  })
+  .then(response => {
+    if (!response.ok) {
+      throw new Error(`Network response was not ok, status: ${response.status}`);
+    }
+    return response.json();
+  })
+  .then(data => {
+    console.log('Previous Conversations Data:', data); // Gelen verileri loglayın
+    const conversationsList = document.getElementById('conversations-list');
+    if (!conversationsList) {
+      console.error('conversations-list element not found');
+      return;
+    }
+    conversationsList.innerHTML = ''; // Listeyi temizle
+
+    const noUsersFound = document.getElementById('noUsersFound');
+    if (!noUsersFound) {
+      console.error('noUsersFound element not found');
+      return;
+    }
+
+    if (data.conversations && data.conversations.length > 0) {
+      data.conversations.forEach(conversation => {
+        if (conversation && conversation.type) {
+          const listItem = document.createElement('li');
+          if (conversation.type === 'group') {
+            listItem.textContent = `Group: ${conversation.name}`;
+            listItem.addEventListener('click', () => {
+              const selectedGroupId = conversation._id;
+              console.log("Selected Group ID:", selectedGroupId); // Debug log
+              startConversationWithGroup(selectedGroupId, conversation.name); // ID ve adı geçir
+            });
+          } else if (conversation.type === 'private') {
+            listItem.textContent = `Chat with ${conversation.username}`;
+            listItem.addEventListener('click', () => {
+              const selectedUser = conversation.username;
+              console.log("Selected User:", selectedUser); // Debug log
+              startConversation(selectedUser);
+            });
+          }
+          conversationsList.appendChild(listItem);
+        } else {
+          console.error('Invalid conversation object:', conversation);
+        }
+      });
+    } else {
+      noUsersFound.style.display = 'block';
+    }
+  })
+  .catch(error => console.error('Error fetching previous conversations:', error));
+}
+
+function updateConversations(conversations) {
+  const conversationsList = document.getElementById("conversations-list");
+  conversationsList.innerHTML = ""; // Listeyi temizle
+
+  if (conversations.length === 0) {
+    document.getElementById("noUsersFound").style.display = "block";
+  } else {
+    document.getElementById("noUsersFound").style.display = "none";
+  }
+
+  conversations.forEach(conversation => {
+    const listItem = document.createElement("li");
+
+    // Birebir ve grup sohbetleri için farklı görünümler
+    if (conversation.type === 'group') {
+      listItem.textContent = `Group: ${conversation.name}`;
+      listItem.addEventListener('click', () => startConversationWithGroup(conversation.conversationId, conversation.name));
+    } else if (conversation.type === 'private') {
+      listItem.textContent = `Chat with ${conversation.username}`;
+      listItem.addEventListener('click', () => startConversation(conversation.username));
+    }
+
+    listItem.classList.add('conversation-item');
+    conversationsList.appendChild(listItem);
+  });
+}
+
+function loadConversations() {
+  const token = localStorage.getItem('authToken');
+  fetch('https://localhost:8443/api/auth/users/conversations', {
+    headers: { 'Authorization': `Bearer ${token}` }
+  })
+  .then(response => response.json())
+  .then(data => {
+    console.log("DEBUG: Fetched Conversations Data:", data); // Burada veriyi kontrol et
+    const conversationsList = document.getElementById('conversations-list');
+    conversationsList.innerHTML = ''; // Listeyi temizle
+
+    const conversationIds = new Set(); // Benzersiz ID'leri takip etmek için Set kullanıyoruz
+
+    if (data.conversations && data.conversations.length > 0) {
+      // Konuşmaları son mesaj tarihine göre sırala
+      data.conversations.sort((a, b) => new Date(b.lastMessageTimestamp) - new Date(a.lastMessageTimestamp));
+
+      data.conversations.forEach(conversation => {
+        console.log("DEBUG: Conversation:", conversation); // Her konuşmayı kontrol et
+        if (!conversation) {
+          console.error("Conversation is null", conversation);
+          return;
+        }
+
+        // Eğer ID zaten eklenmişse, işlem yapma
+        if (conversationIds.has(conversation.conversationId)) {
+          return;
+        }
+
+        conversationIds.add(conversation.conversationId); // ID'yi ekle
+
+        const conversationItem = document.createElement('li');
+        if (conversation.type === 'group') {
+          const groupName = conversation.name ? conversation.name : 'Unnamed Group';
+          conversationItem.textContent = `Group: ${groupName}`;
+          conversationItem.addEventListener('click', () => startConversationWithGroup(conversation.conversationId, groupName));
+        } else if (conversation.type === 'private') {
+          const username = conversation.username ? conversation.username : 'Unnamed User';
+          conversationItem.textContent = `Chat with ${username}`;
+          conversationItem.addEventListener('click', () => startConversation(conversation.username));
+        }
+
+        conversationItem.classList.add('conversation-item');
+        conversationsList.appendChild(conversationItem);
+      });
+    } else {
+      const noUsersFound = document.getElementById('noUsersFound');
+      noUsersFound.style.display = 'block'; // Eğer sohbet yoksa 'No users found' mesajını göster
+    }
+  })
+  .catch(error => console.error('Error fetching conversations:', error));
+}
+
+
+function startConversationWithGroup(groupId, groupName) {
+  selectedConversationId = groupId;
+  console.log("DEBUG: groupId:", groupId, "groupName:", groupName);
+
+  if (!groupId) {
+    alert("Group ID is missing. Cannot start group conversation.");
+    return;
+  }
+
+  const token = localStorage.getItem('authToken');
+  fetch(`https://localhost:8443/api/auth/groups/${groupId}/messages`, {
+    headers: { 
+      'Authorization': `Bearer ${token}`,
+      'Content-Type': 'application/json'
+    }
+  })
+  .then(response => response.json())
+  .then(data => {
+    if (data.messages) {
+      selectedConversationId = groupId;
+      document.getElementById('chatWith').textContent = groupName || 'Unnamed Group';
+      loadGroupMessages(groupId);
+    }
+  })
+  .catch(error => {
+    console.error('Error starting group conversation:', error);
+    alert('Something went wrong while starting the group conversation. Please try again.');
+  });
+}
+
+function loadMessages(conversationId) {
+  const token = localStorage.getItem('authToken');
+  fetch(`https://localhost:8443/api/auth/conversations/${conversationId}/messages`, {
+    headers: { 'Authorization': `Bearer ${token}` }
+  })
+  .then(response => response.json())
+  .then(data => {
+    const messagesDiv = document.getElementById('messages');
+    messagesDiv.innerHTML = '';  // Ekranı temizleyip, yeni mesajları yükleyelim
+
+    if (data.messages) {
+      data.messages.forEach(msg => {
+        const messageElement = document.createElement('div');
+        messageElement.className = msg.from === localStorage.getItem('username') ? 'message sent' : 'message received';
+        messageElement.textContent = msg.content;
+        messagesDiv.appendChild(messageElement);
+      });
+      messagesDiv.scrollTop = messagesDiv.scrollHeight;  // Mesajların sonuna kaydır
+    }
+  })
+  .catch(error => console.error('Error loading messages:', error));
+}
+
+function loadGroupMessages(groupId) {
+  selectedConversationId = groupId; // Grup ID'sini seçili konuşma olarak ayarla
+  const token = localStorage.getItem('authToken');
+  console.log(`DEBUG: loadGroupMessages called with groupId: ${groupId}`);
+
+  fetch(`https://localhost:8443/api/auth/groups/${groupId}/messages`, {
+    headers: { 'Authorization': `Bearer ${token}` }
+  })
+  .then(response => response.json())
+  .then(data => {
+    console.log(`DEBUG: API response data:`, data);
+
+    const messagesDiv = document.getElementById('messages');
+    messagesDiv.innerHTML = '';  // Ekranı temizleyip, yeni mesajları yükleyelim
+
+    if (data.messages) {
+      data.messages.forEach(msg => {
+        const messageElement = document.createElement('div');
+        messageElement.className = msg.from === localStorage.getItem('username') ? 'message sent' : 'message received';
+
+        // Kullanıcı adını ekle
+        const usernameElement = document.createElement('span');
+        usernameElement.className = 'username';
+        usernameElement.textContent = msg.from;
+
+        // Mesaj içeriğini ekle
+        const messageContent = document.createElement('div');
+        messageContent.textContent = msg.content;
+
+        messageElement.appendChild(usernameElement);
+        messageElement.appendChild(messageContent);
+        messagesDiv.appendChild(messageElement);
+      });
+      messagesDiv.scrollTop = messagesDiv.scrollHeight;  // Mesajların sonuna kaydır
+    }
+  })
+  .catch(error => {
+    console.error('Error loading group messages:', error);
+    alert(`Error loading group messages: ${error.message}`);  // Hata durumunda kullanıcıyı bilgilendirmek için
+  });
+}
+ let selectedConversationType = null;
+ function selectConversation(conversationId, conversationType) {
+  selectedConversationId = conversationId;
+  selectedConversationType = conversationType;
+
+  if (conversationType === 'group') {
+    console.log(`DEBUG: Selected group conversation with ID: ${conversationId}`);
+    loadGroupMessages(conversationId);
+  } else if (conversationType === 'private') {
+    console.log(`DEBUG: Selected private conversation with ID: ${conversationId}`);
+    loadMessages(conversationId);
+  } else {
+    console.error("Unknown conversation type selected:", conversationType);
+  }
+}
+
+document.getElementById('sendButton').addEventListener('click', () => {
+  const content = document.getElementById('messageInput').value.trim();
+  const isGroup = selectedConversationType === 'group'; // Seçili konuşma türü
+  const conversationId = selectedConversationId; // Seçili konuşma ID'si
+
+  console.log(`DEBUG: Sending message to conversation ID: ${conversationId}, Is group: ${isGroup}`); // Debug log
+
+  if (!conversationId) {
+    alert("No conversation selected.");
+    return;
+  }
+
+  if (isGroup) {
+    sendGroupMessage(conversationId, content);
+  } else {
+    sendMessage(conversationId, content);
+  }
+
+  // Mesaj kutusunu temizle
+  document.getElementById('messageInput').value = '';
+});
+
+// Bireysel Mesaj Gönderme Fonksiyonu
+function sendMessage(conversationId, content) {
+  const token = localStorage.getItem('authToken');
+  const from = localStorage.getItem('username');
+
+  const data = {
+    conversationId: conversationId,
+    from: from,
+    content: content
+  };
+
+  fetch(`https://localhost:8443/api/auth/messages`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${token}`
+    },
+    body: JSON.stringify(data)
+  })
+  .then(response => response.json())
+  .then(message => {
+    // Mesajı hemen ekrana yansıt
+    const messageElement = document.createElement('div');
+    messageElement.className = 'message sent';
+
+    // Mesaj içeriğini ekle
+    const messageContent = document.createElement('div');
+    messageContent.textContent = content;
+
+    messageElement.appendChild(messageContent);
+    document.getElementById('messages').appendChild(messageElement);
+    document.getElementById('messages').scrollTop = document.getElementById('messages').scrollHeight;
+  })
+  .catch(error => console.error('Error sending message:', error));
+}
+
+// Grup Mesajı Gönderme Fonksiyonu
+function sendGroupMessage(groupId, content) {
+  const token = localStorage.getItem('authToken');
+  const from = localStorage.getItem('username');
+  console.log(`DEBUG: Sending group message to ${groupId} with content: ${content}`);
+
+  const data = {
+    conversationId: groupId,
+    from: from,
+    content: content
+  };
+
+  fetch(`https://localhost:8443/api/auth/groups/${groupId}/messages`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${token}`
+    },
+    body: JSON.stringify(data)
+  })
+  .then(response => response.json())
+  .then(message => {
+    // Mesajı hemen ekrana yansıt
+    const messageElement = document.createElement('div');
+    messageElement.className = 'message sent';
+
+    // Kullanıcı adını ekle
+    const usernameElement = document.createElement('span');
+    usernameElement.className = 'username';
+    usernameElement.textContent = from;
+
+    // Mesaj içeriğini ekle
+    const messageContent = document.createElement('div');
+    messageContent.textContent = content;
+
+    messageElement.appendChild(usernameElement);
+    messageElement.appendChild(messageContent);
+    document.getElementById('messages').appendChild(messageElement);
+    document.getElementById('messages').scrollTop = document.getElementById('messages').scrollHeight;
+  })
+  .catch(error => console.error('Error sending group message:', error));
+}
+
+
+
+function loadChat(conversationId) {
+  // API çağrısı ile mesajları al
+  fetch(`https://localhost:8443/api/messages/${conversationId}`)
+    .then(response => response.json())
+    .then(data => {
+      const messagesContainer = document.getElementById("messages");
+      messagesContainer.innerHTML = ""; // Mevcut mesajları temizle
+
+      // Mesajları ekle
+      data.messages.forEach(message => {
+        const messageDiv = document.createElement("div");
+        messageDiv.className = message.from === localStorage.getItem('username') ? 'message right' : 'message left';
+        messageDiv.textContent = message.content;
+        messagesContainer.appendChild(messageDiv);
+      });
+
+      // Sohbet eden kullanıcıyı göster
+      document.getElementById("chatWith").textContent = data.username;
+    })
+    .catch(error => console.error("Error loading chat:", error));
+}
+
+function loadGroups() {
+  fetch('https://localhost:8443/api/auth/users/groups', {
+    headers: { 'Authorization': `Bearer ${localStorage.getItem('authToken')}` }
+  })
+  .then(response => response.json())
+  .then(data => {
+    const groupList = document.getElementById('groupList');
+    groupList.innerHTML = '';
+
+    if (data.groups && Array.isArray(data.groups)) {
+      data.groups.forEach(group => {
+        const listItem = document.createElement('li');
+        listItem.textContent = group.name;
+        listItem.setAttribute('data-conversation-id', group._id); // Doğru ID'yi ayarla
+        listItem.setAttribute('data-conversation-type', 'group');
+        listItem.setAttribute('data-group-name', group.name); // Grup adını attribute olarak ayarla
+        listItem.addEventListener('click', () => {
+          const groupId = group._id;
+          const groupName = group.name; // Grup adını al
+          startConversationWithGroup(groupId, groupName); // ID ve adı birlikte geçir
+        });
+        groupList.appendChild(listItem);
+      });
+    } else {
+      groupList.innerHTML = '<li>No groups found</li>';
+    }
+  })
+  .catch(error => console.error('Error loading groups:', error));
+}
+
+
+function createOrFindConversation(participantId) {
+  fetch('https://localhost:8443/api/conversations', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${token}`
+    },
+    body: JSON.stringify({ participantId })
+  })
+  .then(response => response.json())
+  .then(data => {
+    if (data && data.conversationId) {
+      console.log(`Conversation ID: ${data.conversationId}`);
+      loadMessages(data.conversationId);
+    } else {
+      console.error('Failed to create or find conversation:', data);
+    }
+  })
+  .catch(error => console.error('Error creating or finding conversation:', error));
+}
+
+// Bireysel Sohbet için Kullanıcıları Listele
+function loadUsers() {
+  const token = localStorage.getItem('authToken');  // LocalStorage'dan token al
+
+  fetch('https://localhost:8443/api/auth/users', {
+    headers: { 'Authorization': `Bearer ${token}` }  // Token ile API'den kullanıcıları al
+  })
+  .then(response => response.json())  // JSON olarak dönmesini bekliyoruz
+  .then(data => {
+    const userList = document.getElementById('userList');  // Bireysel sohbet için kullanıcı listesi
+    userList.innerHTML = '';  // Listeyi temizle
+
+    // Eğer veriler doğru geldiyse, her bir kullanıcıyı listeye ekle
+    if (data.users && Array.isArray(data.users)) {
+      data.users.forEach(user => {
+        const listItem = document.createElement('li');
+        listItem.textContent = user.username;  // Kullanıcı adını ekle
+
+        // Kullanıcıya tıklandığında yapılacak işlemi belirle
+        listItem.addEventListener('click', () => {
+          // Burada kullanıcıya tıklanınca yapılacak işlemi belirtin
+          startConversation(user.username);  // Örnek: Yeni bir konuşma başlat
+        });
+
+        userList.appendChild(listItem);  // Listeye ekle
+      });
+    } else {
+      userList.innerHTML = '<li>No users found</li>';  // Eğer kullanıcı yoksa
+    }
+  })
+  .catch(error => console.error('Error loading users:', error));  // Hata kontrolü
+ }
+   
+     // Set up click listeners for each conversation item
+function setupConversations() {
+  const conversationItems = document.querySelectorAll('.conversation-item');
+  conversationItems.forEach(item => {
+    item.addEventListener('click', () => {
+      const selectedUser = item.textContent.trim();
+      startConversation(selectedUser);
+    });
+  });
+}
+
+// Load conversations when the page is loaded
+document.addEventListener("DOMContentLoaded", function () {
+  loadConversations();
+  setupSearch();
+});
+
+function setupSearch() {
+  const searchInput = document.getElementById('searchInput');
+  const token = localStorage.getItem('authToken');
+
+  searchInput.addEventListener('input', function () {
+    const searchTerm = searchInput.value.trim();
+
+    if (searchTerm.length > 0) {
+      fetch(`https://localhost:8443/api/auth/users/search?username=${searchTerm}`, {
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      })
+      .then(response => response.json())
+      .then(data => {
+        const conversationsList = document.getElementById('conversations-list');
+        conversationsList.innerHTML = ''; // Listeyi temizle
+
+        const conversationIds = new Set(); // Benzersiz ID'leri takip etmek için Set kullanıyoruz
+
+        if ((data.users && data.users.length > 0) || (data.groups && data.groups.length > 0)) {
+          // Kullanıcıları ekle
+          if (data.users && data.users.length > 0) {
+            data.users.forEach(user => {
+              // Eğer ID zaten eklenmişse, işlem yapma
+              if (conversationIds.has(user._id)) {
+                return;
+              }
+
+              conversationIds.add(user._id); // ID'yi ekle
+
+              const conversationItem = document.createElement('li');
+              conversationItem.textContent = user.username ? user.username : 'Unnamed User';
+              conversationItem.classList.add('conversation-item');
+              conversationItem.addEventListener('click', () => startConversation(user.username));
+              conversationsList.appendChild(conversationItem);
+            });
+          }
+          // Grupları ekle
+          if (data.groups && data.groups.length > 0) {
+            data.groups.forEach(group => {
+              // Eğer ID zaten eklenmişse, işlem yapma
+              if (conversationIds.has(group._id)) {
+                return;
+              }
+
+              conversationIds.add(group._id); // ID'yi ekle
+
+              const conversationItem = document.createElement('li');
+              conversationItem.textContent = group.name ? `Group: ${group.name}` : 'Unnamed Group';
+              conversationItem.classList.add('conversation-item');
+              conversationItem.addEventListener('click', () => startConversationWithGroup(group._id, group.name));
+              conversationsList.appendChild(conversationItem);
+            });
+          }
+        } else {
+          const noUsersFound = document.createElement('li');
+          noUsersFound.textContent = 'No users or groups found';
+          conversationsList.appendChild(noUsersFound);
+        }
+      })
+      .catch(error => {
+        console.error('DEBUG: Error searching for users and groups:', error);
+      });
+    } else {
+      document.getElementById('conversations-list').innerHTML = '';
+    }
+  });
+}
+
+let selectedUsers = new Set(); // Seçilen kullanıcıları takip eden bir Set
+function openNewChatModal() {
+  document.getElementById('newChatModal').style.display = 'block';
+  loadUsersForGroup(); // Modal açıldığında kullanıcıları yükle
+}
+
+function closeNewChatModal() {
+  document.getElementById('newChatModal').style.display = 'none';
+  selectedUsers.clear(); // Modal kapatıldığında seçilen kullanıcıları temizle
+}
+
+function loadUsersForGroup() {
+  const token = localStorage.getItem('authToken');
+  fetch('https://localhost:8443/api/auth/users', {
+    headers: { 'Authorization': `Bearer ${token}` }
+  })
+  .then(response => response.json())
+  .then(data => {
+    const userList = document.getElementById('userList');
+    userList.innerHTML = ''; // Listeyi temizle
+
+    if (data.users && Array.isArray(data.users)) {
+      data.users.forEach(user => {
+        // Kullanıcının kendisi listede görünmesin
+        if (user.username !== localStorage.getItem('username')) {
+          const listItem = document.createElement('li');
+          const checkbox = document.createElement('input');
+          checkbox.type = 'checkbox';
+          checkbox.value = user.username;
+
+          // Kullanıcı önceden seçilmişse checkbox'ı işaretleyin
+          if (selectedUsers.has(user.username)) {
+            checkbox.checked = true;
+          }
+
+          // Checkbox değiştiğinde seçimi güncelle
+          checkbox.addEventListener('change', function() {
+            if (this.checked) {
+              selectedUsers.add(this.value);
+            } else {
+              selectedUsers.delete(this.value);
+            }
+          });
+
+          listItem.appendChild(checkbox);
+          listItem.appendChild(document.createTextNode(user.username));
+          userList.appendChild(listItem);
+        }
+      });
+    } else {
+      userList.innerHTML = '<li>No users found</li>';
+    }
+  })
+  .catch(error => console.error('Error loading users:', error));
+}
+
+function searchUsers() {
+  const searchTerm = document.getElementById('searchUserInput').value.trim();
+  const token = localStorage.getItem('authToken');
+  const currentUser = localStorage.getItem('username'); // Mevcut kullanıcının adı
+
+  // Arama kutusu boş ise tüm kullanıcıları yükle
+  if (searchTerm === '') {
+    loadUsersForGroup();
+    return;
+  }
+
+  fetch(`https://localhost:8443/api/auth/users/search?username=${searchTerm}`, {
+    headers: {
+      'Authorization': `Bearer ${token}`
+    }
+  })
+  .then(response => response.json())
+  .then(data => {
+    const userList = document.getElementById('userList');
+    userList.innerHTML = ''; // Listeyi temizle
+
+    // Arama sonucunda kullanıcı kendi ismini yazdığında "No users found" mesajını göster
+    if (data.users && data.users.length > 0 && searchTerm.toLowerCase() !== currentUser.toLowerCase()) {
+      data.users.forEach(user => {
+        // Kullanıcının kendisi listede görünmesin
+        if (user.username !== localStorage.getItem('username')) {
+          const listItem = document.createElement('li');
+          const checkbox = document.createElement('input');
+          checkbox.type = 'checkbox';
+          checkbox.value = user.username;
+
+          // Kullanıcı önceden seçilmişse checkbox'ı işaretleyin
+          if (selectedUsers.has(user.username)) {
+            checkbox.checked = true;
+          }
+
+          // Checkbox değiştiğinde seçimi güncelle
+          checkbox.addEventListener('change', function() {
+            if (this.checked) {
+              selectedUsers.add(this.value);
+            } else {
+              selectedUsers.delete(this.value);
+            }
+          });
+
+          listItem.appendChild(checkbox);
+          listItem.appendChild(document.createTextNode(user.username));
+          userList.appendChild(listItem);
+        }
+      });
+    } else {
+      userList.innerHTML = '<li>No users found</li>';
+    }
+  })
+  .catch(error => console.error('Error searching for users:', error));
+}
+
+function createGroup() {
+  if (selectedUsers.size < 2) {
+    alert('Please select at least two users to create a group.');
+    return;
+  }
+
+  const groupName = document.getElementById('groupName').value.trim();
+  if (!groupName) {
+    alert('Please enter a group name.');
+    return;
+  }
+
+  const token = localStorage.getItem('authToken');
+  const currentUser = localStorage.getItem('username'); // Grup kurucusu
+
+  fetch('https://localhost:8443/api/auth/groups', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${token}`
+    },
+    body: JSON.stringify({ groupName, members: [currentUser, ...Array.from(selectedUsers)] }) // Kurucuyu otomatik olarak ekle
+  })
+  .then(response => response.json())
+  .then(data => {
+    if (data.groupId) {
+      alert('Group created successfully.');
+      closeNewChatModal();
+      loadConversations();
+    } else {
+      console.error('Group creation failed:', data);
+      alert('Failed to create group.');
+    }
+  })
+  .catch(error => console.error('Error creating group:', error));
+}
+
+// Sayfa yüklendiğinde tüm kullanıcıları yükle
+document.addEventListener("DOMContentLoaded", function () {
+  loadUsersForGroup();
+});
+
+function logout() {
+  localStorage.removeItem('authToken');
+  localStorage.removeItem('username');
+  window.location.href = 'login.html';
+}
+
+
+  // Dark mode toggle
+  function toggleDarkMode() {
+    document.body.classList.toggle('dark-mode');
+    const toggleButton = document.getElementById('toggleButton');
+    if (document.body.classList.contains('dark-mode')) {
+      toggleButton.textContent = 'Light Mode';
+    } else {
+      toggleButton.textContent = 'Dark Mode';
+    }
+  }
+
+</script>
+</body>
+</html>
+
+
